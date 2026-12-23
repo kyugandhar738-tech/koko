@@ -15,7 +15,7 @@ Real-time digital QR menu for restaurants. An owner sets up a menu once, downloa
    ```bash
    cp .env.example .env
    ```
-   Ensure `POSTGRES_PASSWORD` is set and `JWT_SECRET` is at least 32 characters.
+   Ensure `POSTGRES_PASSWORD`, `INVITE_CODE`, and `JWT_SECRET` (at least 32 characters) are set.
 2. Start the stack:
    ```bash
    docker compose up --build -d
@@ -33,6 +33,7 @@ export DB_URL=jdbc:postgresql://localhost:5432/livemenu
 export DB_USER=livemenu
 export DB_PASSWORD=your-password
 export JWT_SECRET=your-secret-at-least-32-characters-long
+export INVITE_CODE=your-invite-code
 export APP_BASE_URL=http://localhost:5173
 mvn -f backend/pom.xml spring-boot:run
 ```
@@ -55,48 +56,43 @@ npm --prefix frontend run dev
   npm --prefix frontend run build
   ```
 
-## Backups & Restore (PostgreSQL + Uploads + DigitalOcean Spaces SGP1)
+## Backups & Restore (PostgreSQL + Uploads + Oracle Object Storage)
 
-Automated scripts are provided in `scripts/backup.sh` (retains 14 daily local backups and uploads a private copy to DigitalOcean Spaces `SGP1` when `DO_SPACES_BUCKET` is set) and `scripts/restore.sh`:
+Automated scripts are provided in `scripts/backup.sh` (retains 14 daily local backups and uploads a copy to a private S3-compatible bucket such as Oracle Object Storage when `BACKUP_S3_BUCKET` is set) and `scripts/restore.sh`:
 ```bash
 chmod +x scripts/backup.sh scripts/restore.sh
 ./scripts/backup.sh
 # Restore from a local snapshot:
 ./scripts/restore.sh ./backups/20261223T050000Z
-# Or restore directly from DigitalOcean Spaces (SGP1):
-./scripts/restore.sh --from-spaces 20261223T050000Z
+# Or restore directly from Oracle Object Storage:
+./scripts/restore.sh --from-s3 20261223T050000Z
 ```
 
-To enable off-server backups:
-1. Create a **private** Space in **Singapore (`sgp1`)** in DigitalOcean (with **File Listing** disabled / restricted) and optionally add a 30-day lifecycle expiration rule.
-2. Generate a Spaces access key & secret key scoped to that Space, and set `DO_SPACES_BUCKET`, `DO_SPACES_ACCESS_KEY`, and `DO_SPACES_SECRET_KEY` in `.env` (never commit `.env`).
+To enable off-server backups on Oracle Cloud (Always Free 20 GB limit):
+1. Create a **Private** Standard Object Storage bucket (e.g., `livemenu-backups`) and add a lifecycle rule to delete objects older than 30 days.
+2. Under **User Settings → Customer Secret Keys**, generate a key pair and set `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_ACCESS_KEY`, and `BACKUP_S3_SECRET_KEY` in `.env` (never commit `.env`).
 
-## Production Deployment (DigitalOcean Ubuntu VM — Bangalore / BLR1)
+## Production Deployment (Oracle Cloud Always Free Arm VM + DuckDNS + Caddy)
 
-1. **Create Droplet**:
-   - Region: **Bangalore (BLR1)**
-   - OS: **Ubuntu 24.04 LTS**
-   - Install Docker & Docker Compose plugin (`apt install -y docker.io docker-compose-v2`) and Caddy (`apt install -y caddy`).
-2. **Configure Firewall (UFW)**:
-   ```bash
-   ufw allow OpenSSH
-   ufw allow 80/tcp
-   ufw allow 443/tcp
-   ufw enable
-   ```
-   The `frontend` container binds to `127.0.0.1:8081` only, so external traffic can only enter through Caddy over HTTPS/HTTP.
-3. **DNS**:
-   - Point your domain's `A` record (e.g., `menu.yourdomain.com`) to the Droplet's public IPv4 address.
+1. **Create Always Free Arm VM**:
+   - Shape: **VM.Standard.A1.Flex** (e.g. 2 OCPUs, 12 GB RAM, ~47 GB boot volume — within Always Free 4 OCPU / 24 GB / 200 GB limits).
+   - OS: **Ubuntu 24.04 Minimal aarch64**.
+2. **Open Both Firewalls (OCI VCN + Ubuntu iptables)**:
+   - In OCI Console → **VCN → Subnet → Default Security List**, add Ingress Rules for `0.0.0.0/0` TCP ports `80` and `443`.
+   - On the Ubuntu VM, OCI images ship with a `REJECT` rule in `/etc/iptables/rules.v4` ahead of `ufw`; insert `ACCEPT` rules for ports `80` and `443` before the `REJECT` rule and save with `netfilter-persistent save`.
+3. **DuckDNS Subdomain**:
+   - Create a free `<name>.duckdns.org` subdomain pointing to the VM's public IPv4 address.
 4. **Configure `.env` & Start Stack**:
    ```bash
    cp .env.example .env
-   # Set POSTGRES_PASSWORD, JWT_SECRET (32+ chars), INVITE_CODE, APP_BASE_URL=https://menu.yourdomain.com,
-   # CORS_ALLOWED_ORIGINS=https://menu.yourdomain.com, FRONTEND_PORT=8081
+   # Set POSTGRES_PASSWORD, JWT_SECRET (32+ chars), INVITE_CODE,
+   # APP_BASE_URL=https://<name>.duckdns.org, CORS_ALLOWED_ORIGINS=https://<name>.duckdns.org,
+   # FRONTEND_PORT=8081, and BACKUP_S3_* variables
    docker compose up --build -d
    ```
 5. **Configure Caddy (`/etc/caddy/Caddyfile`)**:
    ```caddyfile
-   menu.yourdomain.com {
+   <name>.duckdns.org {
        reverse_proxy 127.0.0.1:8081 {
            flush_interval -1
        }

@@ -3,10 +3,10 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 # Restore LiveMenu PostgreSQL database and uploaded photos from a local backup
-# directory or from DigitalOcean Spaces (SGP1) using --from-spaces <TIMESTAMP>.
+# directory or from S3-compatible storage (e.g. Oracle Object Storage) using --from-s3 <TIMESTAMP>.
 # Usage:
 #   ./scripts/restore.sh ./backups/<TIMESTAMP>
-#   ./scripts/restore.sh --from-spaces <TIMESTAMP>
+#   ./scripts/restore.sh --from-s3 <TIMESTAMP>
 
 if [ -f .env ]; then
   set -a
@@ -15,43 +15,43 @@ if [ -f .env ]; then
   set +a
 fi
 
-if [ "${1:-}" = "--from-spaces" ]; then
-  TIMESTAMP="${2:?Usage: ./scripts/restore.sh --from-spaces <TIMESTAMP>}"
-  : "${DO_SPACES_BUCKET:?DO_SPACES_BUCKET is required}"
-  : "${DO_SPACES_ACCESS_KEY:?DO_SPACES_ACCESS_KEY is required}"
-  : "${DO_SPACES_SECRET_KEY:?DO_SPACES_SECRET_KEY is required}"
-  SPACES_REGION="${DO_SPACES_REGION:-sgp1}"
-  SPACES_ENDPOINT="${DO_SPACES_ENDPOINT:-https://sgp1.digitaloceanspaces.com}"
+if [ "${1:-}" = "--from-s3" ]; then
+  TIMESTAMP="${2:?Usage: ./scripts/restore.sh --from-s3 <TIMESTAMP>}"
+  : "${BACKUP_S3_BUCKET:?BACKUP_S3_BUCKET is required}"
+  : "${BACKUP_S3_ENDPOINT:?BACKUP_S3_ENDPOINT is required}"
+  : "${BACKUP_S3_REGION:?BACKUP_S3_REGION is required}"
+  : "${BACKUP_S3_ACCESS_KEY:?BACKUP_S3_ACCESS_KEY is required}"
+  : "${BACKUP_S3_SECRET_KEY:?BACKUP_S3_SECRET_KEY is required}"
   BACKUP_DIR="./backups/${TIMESTAMP}"
   mkdir -p "${BACKUP_DIR}"
-  S3_PREFIX="s3://${DO_SPACES_BUCKET}/${TIMESTAMP}"
+  S3_PREFIX="s3://${BACKUP_S3_BUCKET}/${TIMESTAMP}"
 
-  echo "Downloading backup ${S3_PREFIX} from DigitalOcean Spaces..."
+  echo "Downloading backup ${S3_PREFIX}..."
   if command -v aws >/dev/null 2>&1; then
-    AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-    AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-    AWS_DEFAULT_REGION="${SPACES_REGION}" \
-    aws --endpoint-url "${SPACES_ENDPOINT}" s3 cp "${S3_PREFIX}/db.sql.gz" "${BACKUP_DIR}/db.sql.gz"
-    AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-    AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-    AWS_DEFAULT_REGION="${SPACES_REGION}" \
-    aws --endpoint-url "${SPACES_ENDPOINT}" s3 cp "${S3_PREFIX}/uploads.tar.gz" "${BACKUP_DIR}/uploads.tar.gz"
+    AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+    AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+    AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+    aws --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${S3_PREFIX}/db.sql.gz" "${BACKUP_DIR}/db.sql.gz"
+    AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+    AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+    AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+    aws --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${S3_PREFIX}/uploads.tar.gz" "${BACKUP_DIR}/uploads.tar.gz"
   else
     docker run --rm \
-      -e AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-      -e AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-      -e AWS_DEFAULT_REGION="${SPACES_REGION}" \
+      -e AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+      -e AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+      -e AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
       -v "$(pwd)/backups/${TIMESTAMP}:/backup" \
-      amazon/aws-cli --endpoint-url "${SPACES_ENDPOINT}" s3 cp "${S3_PREFIX}/db.sql.gz" /backup/db.sql.gz
+      amazon/aws-cli --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${S3_PREFIX}/db.sql.gz" /backup/db.sql.gz
     docker run --rm \
-      -e AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-      -e AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-      -e AWS_DEFAULT_REGION="${SPACES_REGION}" \
+      -e AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+      -e AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+      -e AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
       -v "$(pwd)/backups/${TIMESTAMP}:/backup" \
-      amazon/aws-cli --endpoint-url "${SPACES_ENDPOINT}" s3 cp "${S3_PREFIX}/uploads.tar.gz" /backup/uploads.tar.gz
+      amazon/aws-cli --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${S3_PREFIX}/uploads.tar.gz" /backup/uploads.tar.gz
   fi
 else
-  BACKUP_DIR="${1:?Usage: ./scripts/restore.sh <backup_dir> | --from-spaces <TIMESTAMP>}"
+  BACKUP_DIR="${1:?Usage: ./scripts/restore.sh <backup_dir> | --from-s3 <TIMESTAMP>}"
 fi
 
 if [ ! -f "${BACKUP_DIR}/db.sql.gz" ] || [ ! -f "${BACKUP_DIR}/uploads.tar.gz" ]; then

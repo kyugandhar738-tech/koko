@@ -3,7 +3,8 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
 # Daily backup script for LiveMenu PostgreSQL database and uploaded photos.
-# Uploads a private copy to DigitalOcean Spaces (SGP1) when DO_SPACES_BUCKET is set.
+# Uploads a copy to an S3-compatible private bucket (e.g. Oracle Object Storage)
+# when BACKUP_S3_BUCKET is set.
 # Usage: ./scripts/backup.sh [backup_dir]
 
 BACKUP_ROOT="${1:-./backups}"
@@ -28,37 +29,37 @@ docker compose exec -T postgres pg_dump -U "${DB_USER}" --clean --if-exists "${D
 echo "Backing up uploaded photos from backend /app/uploads..."
 docker compose exec -T backend tar czf - -C /app/uploads . > "${TARGET_DIR}/uploads.tar.gz"
 
-# Off-server copy to DigitalOcean Spaces (SGP1, private ACL)
-if [ -n "${DO_SPACES_BUCKET:-}" ]; then
-  : "${DO_SPACES_ACCESS_KEY:?DO_SPACES_ACCESS_KEY is required when DO_SPACES_BUCKET is set}"
-  : "${DO_SPACES_SECRET_KEY:?DO_SPACES_SECRET_KEY is required when DO_SPACES_BUCKET is set}"
-  SPACES_REGION="${DO_SPACES_REGION:-sgp1}"
-  SPACES_ENDPOINT="${DO_SPACES_ENDPOINT:-https://sgp1.digitaloceanspaces.com}"
-  S3_PREFIX="s3://${DO_SPACES_BUCKET}/${TIMESTAMP}"
+# Off-server copy to Oracle Object Storage (S3-compatible, private bucket)
+if [ -n "${BACKUP_S3_BUCKET:-}" ]; then
+  : "${BACKUP_S3_ENDPOINT:?BACKUP_S3_ENDPOINT is required when BACKUP_S3_BUCKET is set}"
+  : "${BACKUP_S3_REGION:?BACKUP_S3_REGION is required when BACKUP_S3_BUCKET is set}"
+  : "${BACKUP_S3_ACCESS_KEY:?BACKUP_S3_ACCESS_KEY is required when BACKUP_S3_BUCKET is set}"
+  : "${BACKUP_S3_SECRET_KEY:?BACKUP_S3_SECRET_KEY is required when BACKUP_S3_BUCKET is set}"
+  S3_PREFIX="s3://${BACKUP_S3_BUCKET}/${TIMESTAMP}"
 
-  run_aws() {
-    if command -v aws >/dev/null 2>&1; then
-      AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-      AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-      AWS_DEFAULT_REGION="${SPACES_REGION}" \
-      aws --endpoint-url "${SPACES_ENDPOINT}" "$@"
-    else
-      docker run --rm \
-        -e AWS_ACCESS_KEY_ID="${DO_SPACES_ACCESS_KEY}" \
-        -e AWS_SECRET_ACCESS_KEY="${DO_SPACES_SECRET_KEY}" \
-        -e AWS_DEFAULT_REGION="${SPACES_REGION}" \
-        -v "$(pwd)/${TARGET_DIR#./}:/backup:ro" \
-        amazon/aws-cli --endpoint-url "${SPACES_ENDPOINT}" "$@"
-    fi
-  }
-
-  echo "Uploading private backup to DigitalOcean Spaces (${S3_PREFIX})..."
+  echo "Uploading backup to S3-compatible storage (${S3_PREFIX})..."
   if command -v aws >/dev/null 2>&1; then
-    run_aws s3 cp "${TARGET_DIR}/db.sql.gz" "${S3_PREFIX}/db.sql.gz" --acl private
-    run_aws s3 cp "${TARGET_DIR}/uploads.tar.gz" "${S3_PREFIX}/uploads.tar.gz" --acl private
+    AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+    AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+    AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+    aws --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${TARGET_DIR}/db.sql.gz" "${S3_PREFIX}/db.sql.gz"
+    AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+    AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+    AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+    aws --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp "${TARGET_DIR}/uploads.tar.gz" "${S3_PREFIX}/uploads.tar.gz"
   else
-    run_aws s3 cp /backup/db.sql.gz "${S3_PREFIX}/db.sql.gz" --acl private
-    run_aws s3 cp /backup/uploads.tar.gz "${S3_PREFIX}/uploads.tar.gz" --acl private
+    docker run --rm \
+      -e AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+      -e AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+      -e AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+      -v "$(pwd)/${TARGET_DIR#./}:/backup:ro" \
+      amazon/aws-cli --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp /backup/db.sql.gz "${S3_PREFIX}/db.sql.gz"
+    docker run --rm \
+      -e AWS_ACCESS_KEY_ID="${BACKUP_S3_ACCESS_KEY}" \
+      -e AWS_SECRET_ACCESS_KEY="${BACKUP_S3_SECRET_KEY}" \
+      -e AWS_DEFAULT_REGION="${BACKUP_S3_REGION}" \
+      -v "$(pwd)/${TARGET_DIR#./}:/backup:ro" \
+      amazon/aws-cli --endpoint-url "${BACKUP_S3_ENDPOINT}" s3 cp /backup/uploads.tar.gz "${S3_PREFIX}/uploads.tar.gz"
   fi
 fi
 

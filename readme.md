@@ -55,15 +55,21 @@ npm --prefix frontend run dev
   npm --prefix frontend run build
   ```
 
-## Backups & Restore (PostgreSQL + Uploads)
+## Backups & Restore (PostgreSQL + Uploads + DigitalOcean Spaces SGP1)
 
-Automated scripts are provided in `scripts/backup.sh` (retains 14 daily backups) and `scripts/restore.sh`:
+Automated scripts are provided in `scripts/backup.sh` (retains 14 daily local backups and uploads a private copy to DigitalOcean Spaces `SGP1` when `DO_SPACES_BUCKET` is set) and `scripts/restore.sh`:
 ```bash
 chmod +x scripts/backup.sh scripts/restore.sh
 ./scripts/backup.sh
-# Restore from a specific snapshot:
+# Restore from a local snapshot:
 ./scripts/restore.sh ./backups/20261223T050000Z
+# Or restore directly from DigitalOcean Spaces (SGP1):
+./scripts/restore.sh --from-spaces 20261223T050000Z
 ```
+
+To enable off-server backups:
+1. Create a **private** Space in **Singapore (`sgp1`)** in DigitalOcean (with **File Listing** disabled / restricted) and optionally add a 30-day lifecycle expiration rule.
+2. Generate a Spaces access key & secret key scoped to that Space, and set `DO_SPACES_BUCKET`, `DO_SPACES_ACCESS_KEY`, and `DO_SPACES_SECRET_KEY` in `.env` (never commit `.env`).
 
 ## Production Deployment (DigitalOcean Ubuntu VM — Bangalore / BLR1)
 

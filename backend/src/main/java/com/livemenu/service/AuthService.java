@@ -1,5 +1,6 @@
 package com.livemenu.service;
 
+import com.livemenu.config.LiveMenuProperties;
 import com.livemenu.domain.Owner;
 import com.livemenu.domain.Restaurant;
 import com.livemenu.repository.OwnerRepository;
@@ -13,6 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.UUID;
@@ -25,19 +28,30 @@ public class AuthService {
     private final RestaurantRepository restaurantRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final LiveMenuProperties properties;
 
     public AuthService(OwnerRepository ownerRepository,
                        RestaurantRepository restaurantRepository,
                        PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       LiveMenuProperties properties) {
         this.ownerRepository = ownerRepository;
         this.restaurantRepository = restaurantRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.properties = properties;
     }
 
     @Transactional
     public AuthResponse register(RegisterRequest req) {
+        String configuredInvite = properties.inviteCode();
+        if (configuredInvite == null || configuredInvite.isBlank()
+                || !MessageDigest.isEqual(
+                        configuredInvite.trim().getBytes(StandardCharsets.UTF_8),
+                        req.inviteCode().trim().getBytes(StandardCharsets.UTF_8))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Invalid invite code");
+        }
+
         String email = req.email().trim().toLowerCase(Locale.ROOT);
         if (ownerRepository.existsByEmailIgnoreCase(email)) {
             throw new ApiException(HttpStatus.CONFLICT, "An account with this email already exists");

@@ -11,7 +11,8 @@ public final class AuthDtos {
     public record RegisterRequest(
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(min = 8, max = 100) String password,
-            @NotBlank @Size(max = 150) String restaurantName
+            @NotBlank @Size(max = 150) String restaurantName,
+            @NotBlank @Size(max = 100) String inviteCode
     ) {}
 
     public record LoginRequest(

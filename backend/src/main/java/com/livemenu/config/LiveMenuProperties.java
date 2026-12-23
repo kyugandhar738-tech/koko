@@ -9,6 +9,7 @@ public record LiveMenuProperties(
         String appBaseUrl,
         String jwtSecret,
         long jwtExpirationMs,
+        String inviteCode,
         String uploadDir,
         List<String> corsAllowedOrigins,
         RateLimit rateLimit

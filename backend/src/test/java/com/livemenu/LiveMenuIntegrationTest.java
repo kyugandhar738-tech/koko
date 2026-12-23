@@ -47,7 +47,8 @@ class LiveMenuIntegrationTest {
         String body = objectMapper.writeValueAsString(Map.of(
                 "email", email,
                 "password", "StrongPass123!",
-                "restaurantName", restaurantName
+                "restaurantName", restaurantName,
+                "inviteCode", "test-invite-code"
         ));
         MvcResult result = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -244,6 +245,20 @@ class LiveMenuIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(badLogin))
                 .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void register_rejectsInvalidInviteCode() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "email", "uninvited@example.com",
+                "password", "StrongPass123!",
+                "restaurantName", "Blocked Cafe",
+                "inviteCode", "wrong-code"
+        ));
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
     }
 
     @Test

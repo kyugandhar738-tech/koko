@@ -75,6 +75,18 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ email, password }) },
       false
     ),
+  forgotPassword: (email: string) =>
+    request<{ message: string }>(
+      '/api/auth/forgot-password',
+      { method: 'POST', body: JSON.stringify({ email }) },
+      false
+    ),
+  resetPassword: (token: string, password: string, confirmPassword: string) =>
+    request<{ message: string }>(
+      '/api/auth/reset-password',
+      { method: 'POST', body: JSON.stringify({ token, password, confirmPassword }) },
+      false
+    ),
   me: () => request<{ ownerId: string; email: string; restaurantId: string; slug: string }>('/api/auth/me'),
 
   // Restaurant & QR

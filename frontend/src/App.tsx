@@ -11,6 +11,12 @@ const OwnerLayout = lazy(() =>
 const OwnerAuthPage = lazy(() =>
   import('./pages/OwnerAuthPage').then((m) => ({ default: m.OwnerAuthPage }))
 );
+const OwnerForgotPasswordPage = lazy(() =>
+  import('./pages/OwnerForgotPasswordPage').then((m) => ({ default: m.OwnerForgotPasswordPage }))
+);
+const OwnerResetPasswordPage = lazy(() =>
+  import('./pages/OwnerResetPasswordPage').then((m) => ({ default: m.OwnerResetPasswordPage }))
+);
 const OwnerTodayPage = lazy(() =>
   import('./pages/OwnerTodayPage').then((m) => ({ default: m.OwnerTodayPage }))
 );
@@ -45,6 +51,8 @@ export function App() {
             <Route path="/m/:slug" element={<CustomerMenuPage />} />
             <Route path="/owner/login" element={<OwnerAuthPage mode="login" />} />
             <Route path="/owner/register" element={<OwnerAuthPage mode="register" />} />
+            <Route path="/owner/forgot-password" element={<OwnerForgotPasswordPage />} />
+            <Route path="/owner/reset-password" element={<OwnerResetPasswordPage />} />
             <Route
               path="/owner"
               element={

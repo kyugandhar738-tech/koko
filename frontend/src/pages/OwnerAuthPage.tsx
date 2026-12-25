@@ -99,9 +99,16 @@ export function OwnerAuthPage({ mode }: { mode: 'login' | 'register' }) {
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-stone-700">
-              Password {isRegister && <span className="text-xs text-stone-500">(min 8 characters)</span>}
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="password" className="block text-sm font-medium text-stone-700">
+                Password {isRegister && <span className="text-xs text-stone-500">(min 8 characters)</span>}
+              </label>
+              {!isRegister && (
+                <Link to="/owner/forgot-password" className="text-xs font-medium text-stone-700 underline hover:text-stone-900">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <input
               id="password"
               type="password"

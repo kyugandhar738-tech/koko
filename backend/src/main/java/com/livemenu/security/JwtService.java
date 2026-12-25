@@ -27,13 +27,14 @@ public class JwtService {
         this.expirationMs = properties.jwtExpirationMs();
     }
 
-    public String generateToken(UUID ownerId, UUID restaurantId, String email) {
+    public String generateToken(UUID ownerId, UUID restaurantId, String email, int tokenVersion) {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(ownerId.toString())
                 .claim("restaurantId", restaurantId.toString())
                 .claim("email", email)
+                .claim("tv", tokenVersion)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(signingKey)
@@ -50,7 +51,9 @@ public class JwtService {
             UUID ownerId = UUID.fromString(claims.getSubject());
             UUID restaurantId = UUID.fromString(claims.get("restaurantId", String.class));
             String email = claims.get("email", String.class);
-            return new OwnerPrincipal(ownerId, restaurantId, email);
+            Integer tv = claims.get("tv", Integer.class);
+            int tokenVersion = tv != null ? tv : 0;
+            return new OwnerPrincipal(ownerId, restaurantId, email, tokenVersion);
         } catch (JwtException | IllegalArgumentException ex) {
             return null;
         }

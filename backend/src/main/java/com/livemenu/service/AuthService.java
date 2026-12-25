@@ -66,7 +66,7 @@ public class AuthService {
         Restaurant restaurant = new Restaurant(restaurantId, ownerId, slug, req.restaurantName().trim());
         restaurantRepository.save(restaurant);
 
-        String token = jwtService.generateToken(ownerId, restaurantId, email);
+        String token = jwtService.generateToken(ownerId, restaurantId, email, owner.getTokenVersion());
         return new AuthResponse(token, ownerId, restaurantId, slug);
     }
 
@@ -83,7 +83,7 @@ public class AuthService {
         Restaurant restaurant = restaurantRepository.findByOwnerId(owner.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Restaurant not found for owner"));
 
-        String token = jwtService.generateToken(owner.getId(), restaurant.getId(), owner.getEmail());
+        String token = jwtService.generateToken(owner.getId(), restaurant.getId(), owner.getEmail(), owner.getTokenVersion());
         return new AuthResponse(token, owner.getId(), restaurant.getId(), restaurant.getSlug());
     }
 

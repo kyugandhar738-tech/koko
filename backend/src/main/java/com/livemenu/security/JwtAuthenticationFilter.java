@@ -1,5 +1,6 @@
 package com.livemenu.security;
 
+import com.livemenu.repository.OwnerRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,9 +19,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final OwnerRepository ownerRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, OwnerRepository ownerRepository) {
         this.jwtService = jwtService;
+        this.ownerRepository = ownerRepository;
     }
 
     @Override
@@ -32,12 +35,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(7).trim();
             OwnerPrincipal principal = jwtService.parseToken(token);
             if (principal != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                var auth = new UsernamePasswordAuthenticationToken(
-                        principal,
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_OWNER"))
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
+                boolean validSession = ownerRepository.findById(principal.ownerId())
+                        .map(owner -> owner.getTokenVersion() == principal.tokenVersion())
+                        .orElse(false);
+                if (validSession) {
+                    var auth = new UsernamePasswordAuthenticationToken(
+                            principal,
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_OWNER"))
+                    );
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
             }
         }
         filterChain.doFilter(request, response);

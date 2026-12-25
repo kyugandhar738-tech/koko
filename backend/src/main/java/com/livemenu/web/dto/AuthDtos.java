@@ -33,4 +33,16 @@ public final class AuthDtos {
             UUID restaurantId,
             String slug
     ) {}
+
+    public record ForgotPasswordRequest(
+            @NotBlank @Email @Size(max = 255) String email
+    ) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank @Size(max = 200) String token,
+            @NotBlank @Size(min = 8, max = 100) String password,
+            @NotBlank @Size(min = 8, max = 100) String confirmPassword
+    ) {}
+
+    public record MessageResponse(String message) {}
 }

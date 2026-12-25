@@ -11,5 +11,7 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /app/target/*.jar app.jar
 RUN mkdir -p /app/uploads && chown -R app:app /app
 USER app
+ENV PORT=8080
+ENV JAVA_OPTS="-Xms128m -Xmx280m -XX:MaxMetaspaceSize=110m -XX:+UseSerialGC -Xss512k"
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
